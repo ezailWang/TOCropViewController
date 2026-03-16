@@ -1415,63 +1415,55 @@ typedef NS_ENUM(NSInteger, TOCropViewOverlayEdge) {
     else
         cropBoxIsPortrait = aspectRatio.width < aspectRatio.height;
 
+    // Fix OK-51551: Use content bounds to maximize crop area after rotation.
+    // The original code used cropBoxFrame dimensions which progressively shrink
+    // after each rotation because the crop box gets scaled down to fit.
+    CGFloat boundsWidth = CGRectGetWidth(boundsFrame);
+    CGFloat boundsHeight = CGRectGetHeight(boundsFrame);
+
     if (cropBoxIsPortrait) {
-        CGFloat newWidth = floorf(cropBoxFrame.size.height * (aspectRatio.width/aspectRatio.height));
-        CGFloat delta = cropBoxFrame.size.width - newWidth;
-        cropBoxFrame.size.width = newWidth;
-        offset.x += (delta * 0.5f);
+        CGFloat targetHeight = boundsHeight;
+        CGFloat newWidth = floorf(targetHeight * (aspectRatio.width/aspectRatio.height));
 
-        if (delta < FLT_EPSILON) {
-            cropBoxFrame.origin.x = self.contentBounds.origin.x; //set to 0 to avoid accidental clamping by the crop frame sanitizer
-        }
+        CGFloat deltaH = cropBoxFrame.size.height - targetHeight;
+        cropBoxFrame.size.height = targetHeight;
+        offset.y += (deltaH * 0.5f);
 
-        // If the aspect ratio causes the new width to extend
-        // beyond the content width, we'll need to zoom the image out
-        CGFloat boundsWidth = CGRectGetWidth(boundsFrame);
         if (newWidth > boundsWidth) {
             CGFloat scale = boundsWidth / newWidth;
-
-            // Scale the new height
-            CGFloat newHeight = cropBoxFrame.size.height * scale;
-            delta = cropBoxFrame.size.height - newHeight;
-            cropBoxFrame.size.height = newHeight;
-
-            // Offset the Y position so it stays in the middle
-            offset.y += (delta * 0.5f);
-
-            // Clamp the width to the bounds width
-            cropBoxFrame.size.width = boundsWidth;
-            zoomOut = YES;
+            CGFloat scaledHeight = targetHeight * scale;
+            CGFloat deltaH2 = cropBoxFrame.size.height - scaledHeight;
+            cropBoxFrame.size.height = scaledHeight;
+            offset.y += (deltaH2 * 0.5f);
+            newWidth = boundsWidth;
         }
+
+        CGFloat deltaW = cropBoxFrame.size.width - newWidth;
+        cropBoxFrame.size.width = newWidth;
+        offset.x += (deltaW * 0.5f);
+        zoomOut = YES;
     }
     else {
-        CGFloat newHeight = floorf(cropBoxFrame.size.width * (aspectRatio.height/aspectRatio.width));
-        CGFloat delta = cropBoxFrame.size.height - newHeight;
-        cropBoxFrame.size.height = newHeight;
-        offset.y += (delta * 0.5f);
+        CGFloat targetWidth = boundsWidth;
+        CGFloat newHeight = floorf(targetWidth * (aspectRatio.height/aspectRatio.width));
 
-        if (delta < FLT_EPSILON) {
-            cropBoxFrame.origin.y = self.contentBounds.origin.y;
-        }
+        CGFloat deltaW = cropBoxFrame.size.width - targetWidth;
+        cropBoxFrame.size.width = targetWidth;
+        offset.x += (deltaW * 0.5f);
 
-        // If the aspect ratio causes the new height to extend
-        // beyond the content width, we'll need to zoom the image out
-        CGFloat boundsHeight = CGRectGetHeight(boundsFrame);
         if (newHeight > boundsHeight) {
             CGFloat scale = boundsHeight / newHeight;
-
-            // Scale the new width
-            CGFloat newWidth = cropBoxFrame.size.width * scale;
-            delta = cropBoxFrame.size.width - newWidth;
-            cropBoxFrame.size.width = newWidth;
-
-            // Offset the Y position so it stays in the middle
-            offset.x += (delta * 0.5f);
-
-            // Clamp the width to the bounds height
-            cropBoxFrame.size.height = boundsHeight;
-            zoomOut = YES;
+            CGFloat scaledWidth = targetWidth * scale;
+            CGFloat deltaW2 = cropBoxFrame.size.width - scaledWidth;
+            cropBoxFrame.size.width = scaledWidth;
+            offset.x += (deltaW2 * 0.5f);
+            newHeight = boundsHeight;
         }
+
+        CGFloat deltaH = cropBoxFrame.size.height - newHeight;
+        cropBoxFrame.size.height = newHeight;
+        offset.y += (deltaH * 0.5f);
+        zoomOut = YES;
     }
     
     self.cropBoxLastEditedSize = cropBoxFrame.size;
